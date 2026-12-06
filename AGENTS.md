@@ -28,3 +28,11 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- AI calls live in src/lib/ai.functions.ts via askJSON (src/lib/ai.server.ts): structured json_schema output, streamed to the end — keeps every AI answer typed.
+- Somali translation goes through toSomali (src/lib/translate.ts), which batches and caches — avoids one AI call per card.
+- Guest progress lives in localStorage; signed-in progress in profiles/exam_results — no anonymous Supabase sign-ups allowed.
+- Streak and exam XP rules live in src/lib/progress.ts with tests in src/test/progress.test.ts.
+- Home-screen install is manifest-only (public/manifest.webmanifest); no app-shell service worker unless offline use is requested.
+- Daily lessons are cached per level+day in localStorage so a day's words stay the same.
