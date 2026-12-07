@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
-import { addActivity, emptyProgress, todayKey, type ExamRecord, type Progress } from "./progress";
+import { addActivity, completeDailyPack, emptyProgress, levelMastery, nextLevel, normalizeProgress, recordExam, todayKey, type ExamRecord, type Progress } from "./progress";
+import { getStoredVoice, storeVoice, type VoiceId } from "./speech";
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -16,11 +17,14 @@ type Ctx = {
   setSomaliOn: (v: boolean) => void;
   level: Level;
   setLevel: (l: Level) => void;
+  voice: VoiceId;
+  setVoice: (v: VoiceId) => void;
   startGuest: () => void;
   signOut: () => Promise<void>;
   earnXp: (xp: number) => void;
   learnWord: (w: string) => void;
-  saveExam: (r: ExamRecord & { mistakes: unknown[] }) => Promise<void>;
+  completePack: (level: Level, date: string) => void;
+  saveExam: (r: ExamRecord & { mistakes: unknown[] }) => Promise<Level | null>;
 };
 
 const AppCtx = createContext<Ctx | null>(null);
@@ -34,18 +38,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [somaliOn, setSomaliOnState] = useState(false);
   const [level, setLevelState] = useState<Level>("A1");
+  const [voice, setVoiceState] = useState<VoiceId>("clara");
 
   useEffect(() => {
     try {
       const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}") as { so?: boolean; level?: Level };
       if (p.so) setSomaliOnState(true);
       if (p.level && LEVELS.includes(p.level)) setLevelState(p.level);
-    } catch { /* ignore */ }
+    } catch { /* Keep default preferences. */ }
+    setVoiceState(getStoredVoice());
   }, []);
 
   const savePrefs = (so: boolean, lv: Level) => localStorage.setItem(PREF_KEY, JSON.stringify({ so, level: lv }));
   const setSomaliOn = (v: boolean) => { setSomaliOnState(v); savePrefs(v, level); };
   const setLevel = (l: Level) => { setLevelState(l); savePrefs(somaliOn, l); };
+  const setVoice = (v: VoiceId) => { setVoiceState(v); storeVoice(v); };
 
   const loadUser = useCallback(async (u: User) => {
     setUser(u);
@@ -54,13 +61,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
       supabase.from("exam_results").select("level,score,total,xp_earned,created_at").order("created_at", { ascending: false }).limit(50),
     ]);
     setDisplayName(prof?.display_name ?? u.email?.split("@")[0] ?? "Learner");
-    setProgress({
+    setProgress(normalizeProgress({
       xp: prof?.xp ?? 0,
       streak: prof?.streak ?? 0,
       lastActive: prof?.last_active_date ?? null,
       learnedWords: prof?.learned_words ?? [],
       exams: (exams ?? []).map((e) => ({ level: e.level, score: e.score, total: e.total, xp: e.xp_earned, date: e.created_at })),
-    });
+      completedPacks: (prof?.completed_packs ?? {}) as Record<string, string[]>,
+      passedLevels: prof?.passed_levels ?? [],
+    }));
     setMode("user");
   }, []);
 
@@ -70,8 +79,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
       else if ((event === "SIGNED_IN" || event === "INITIAL_SESSION") && session?.user) void loadUser(session.user);
       else if (event === "INITIAL_SESSION") {
         const g = localStorage.getItem(GUEST_KEY);
-        if (g) { try { setProgress({ ...emptyProgress, ...(JSON.parse(g) as Progress) }); } catch { /* ignore */ } setDisplayName("Guest"); setMode("guest"); }
-        else setMode("none");
+        if (g) {
+          try { setProgress(normalizeProgress(JSON.parse(g) as Partial<Progress>)); } catch { setProgress(emptyProgress); }
+          setDisplayName("Guest"); setMode("guest");
+        } else setMode("none");
       }
     });
     return () => sub.subscription.unsubscribe();
@@ -80,7 +91,15 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const persist = useCallback(async (p: Progress) => {
     if (mode === "guest") localStorage.setItem(GUEST_KEY, JSON.stringify(p));
     else if (mode === "user" && user) {
-      await supabase.from("profiles").update({ xp: p.xp, streak: p.streak, last_active_date: p.lastActive, learned_words: p.learnedWords, updated_at: new Date().toISOString() }).eq("id", user.id);
+      await supabase.from("profiles").update({
+        xp: p.xp,
+        streak: p.streak,
+        last_active_date: p.lastActive,
+        learned_words: p.learnedWords,
+        completed_packs: p.completedPacks,
+        passed_levels: p.passedLevels,
+        updated_at: new Date().toISOString(),
+      }).eq("id", user.id);
     }
   }, [mode, user]);
 
@@ -89,7 +108,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   const value = useMemo<Ctx>(() => ({
-    mode, user, displayName, progress, somaliOn, setSomaliOn, level, setLevel,
+    mode, user, displayName, progress, somaliOn, setSomaliOn, level, setLevel, voice, setVoice,
     startGuest: () => {
       localStorage.setItem(GUEST_KEY, JSON.stringify(progress));
       setDisplayName("Guest"); setMode("guest");
@@ -100,14 +119,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     earnXp: (xp) => update((p) => addActivity(p, xp, todayKey())),
     learnWord: (w) => update((p) => p.learnedWords.includes(w) ? p : addActivity({ ...p, learnedWords: [...p.learnedWords, w] }, 5, todayKey())),
+    completePack: (packLevel, date) => update((p) => completeDailyPack(p, packLevel, date, todayKey())),
     saveExam: async (r) => {
-      update((p) => addActivity({ ...p, exams: [{ level: r.level, score: r.score, total: r.total, xp: r.xp, date: r.date }, ...p.exams] }, r.xp, todayKey()));
+      const exam = { level: r.level, score: r.score, total: r.total, xp: r.xp, date: r.date };
+      const nextProgress = recordExam(progress, exam, todayKey());
+      update((p) => recordExam(p, exam, todayKey()));
       if (mode === "user" && user) {
         await supabase.from("exam_results").insert({ user_id: user.id, level: r.level, score: r.score, total: r.total, xp_earned: r.xp, mistakes: r.mistakes as never });
       }
+      const following = nextLevel(r.level) as Level | null;
+      if (following && levelMastery(nextProgress, r.level).canAdvance) {
+        setLevel(following);
+        return following;
+      }
+      return null;
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [mode, user, displayName, progress, somaliOn, level, update]);
+  }), [mode, user, displayName, progress, somaliOn, level, voice, update]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

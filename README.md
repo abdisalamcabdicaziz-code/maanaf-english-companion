@@ -1,4 +1,4 @@
-# Maanab English Companion
+# MAANAF — Personal English Tutor
 
 Build a complete, mobile-first Progressive Web App (PWA) called "MAANAF — Personal English Tutor" inspired by the UI/UX of the "Langua" language learning app.
 

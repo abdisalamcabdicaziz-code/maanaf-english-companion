@@ -5,6 +5,7 @@ import { useApp } from "@/lib/app-state";
 import { currentStreak, todayKey } from "@/lib/progress";
 import { LogoMark } from "./Logo";
 import { Switch } from "@/components/ui/switch";
+import { VoiceSelector } from "./VoiceSelector";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -29,6 +30,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-sm font-bold shadow-card">
             <Flame className="size-4 text-primary" />{currentStreak(progress, todayKey())}
           </span>
+          <VoiceSelector />
           <label className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs font-bold shadow-card">
             SO: {somaliOn ? "On" : "Off"}
             <Switch checked={somaliOn} onCheckedChange={setSomaliOn} aria-label="Somali translations" />

@@ -10,7 +10,11 @@ async function flush() {
   if (queue.length) timer = setTimeout(flush, 20);
   try {
     const out = await translateToSomali({ data: { texts: batch.map((b) => b.text) } });
-    batch.forEach((b, i) => b.resolve(out[i] ?? ""));
+    batch.forEach((b, i) => {
+      const translated = out[i] ?? "";
+      try { localStorage.setItem(`maanaf-so:${b.text}`, translated); } catch { /* Memory cache still works. */ }
+      b.resolve(translated);
+    });
   } catch (e) {
     batch.forEach((b) => {
       cache.delete(b.text);
@@ -23,6 +27,10 @@ async function flush() {
 export function toSomali(text: string): Promise<string> {
   const hit = cache.get(text);
   if (hit) return hit;
+  try {
+    const saved = localStorage.getItem(`maanaf-so:${text}`);
+    if (saved) { const cached = Promise.resolve(saved); cache.set(text, cached); return cached; }
+  } catch { /* Continue with the network translation. */ }
   const p = new Promise<string>((resolve, reject) => {
     queue.push({ text, resolve, reject });
     if (!timer) timer = setTimeout(flush, 40);

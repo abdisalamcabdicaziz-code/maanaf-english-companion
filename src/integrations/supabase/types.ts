@@ -50,32 +50,38 @@ export type Database = {
       }
       profiles: {
         Row: {
+          completed_packs: NonNullable<Json>
           created_at: string
           display_name: string | null
           id: string
           last_active_date: string | null
           learned_words: string[]
+          passed_levels: string[]
           streak: number
           updated_at: string
           xp: number
         }
         ComputedFields: never
         Insert: {
+          completed_packs?: NonNullable<Json>
           created_at?: string
           display_name?: string | null
           id: string
           last_active_date?: string | null
           learned_words?: string[]
+          passed_levels?: string[]
           streak?: number
           updated_at?: string
           xp?: number
         }
         Update: {
+          completed_packs?: NonNullable<Json>
           created_at?: string
           display_name?: string | null
           id?: string
           last_active_date?: string | null
           learned_words?: string[]
+          passed_levels?: string[]
           streak?: number
           updated_at?: string
           xp?: number

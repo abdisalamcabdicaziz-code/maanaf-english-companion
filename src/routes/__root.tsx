@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AppProvider } from "../lib/app-state";
 import { AppShell } from "../components/maanaf/AppShell";
 import { Toaster } from "../components/ui/sonner";
+import { registerOfflineShell } from "../lib/pwa-register";
 
 function NotFoundComponent() {
   return (
@@ -130,6 +131,7 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => { registerOfflineShell(); }, []);
 
   return (
     <QueryClientProvider client={queryClient}>

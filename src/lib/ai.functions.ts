@@ -19,17 +19,21 @@ export const translateToSomali = createServerFn({ method: "POST" })
 
 export type DailyWord = { word: string; ipa: string; partOfSpeech: string; meaning: string; example: string; somali: string; somaliNote: string };
 export type GrammarLesson = { title: string; explanation: string; examples: string[]; task: string };
+export type PracticePrompt = { title: string; prompt: string };
+export type QuickCheck = { question: string; answer: string };
 
 export const getDailyLesson = createServerFn({ method: "POST" })
   .inputValidator((d) => z.object({ level: z.enum(["A1", "A2", "B1", "B2", "C1", "C2"]), date: z.string().max(12) }).parse(d))
   .handler(async ({ data }) => {
-    return askJSON<{ words: DailyWord[]; grammar: GrammarLesson }>(
-      `You are MAANAF, an English tutor for Somali speakers. Create today's lesson for CEFR level ${data.level}. Give exactly 5 useful vocabulary words suited to ${data.level} (vary them using the date as inspiration), each with accurate IPA (with slashes), part of speech, a simple English meaning, one natural example sentence, the exact Somali meaning, and a short Somali explanation of usage. Also give one short grammar mini-lesson for ${data.level}: title, a clear English explanation (2-4 sentences), 3 example sentences, and a task asking the learner to write one sentence using the rule. ${SO_RULES}`,
+    return askJSON<{ words: DailyWord[]; grammar: GrammarLesson; practice: PracticePrompt; quickCheck: QuickCheck }>(
+      `You are MAANAF, an English tutor for Somali speakers. Create one daily lesson pack for CEFR level ${data.level}. Give exactly 5 useful vocabulary words suited to ${data.level} (vary them using the date as inspiration), each with accurate IPA (with slashes), part of speech, a simple English meaning, one natural example sentence, the exact Somali meaning, and a short Somali explanation of usage. Give one short grammar mini-lesson for ${data.level}: title, a clear English explanation (2-4 sentences), 3 example sentences, and a task asking the learner to write one sentence using the rule. Add one practice activity with a title and a prompt asking the learner to tell a 4-6 sentence story or speak about a familiar situation using today's words. Add one quickCheck: a short English question about today's grammar or vocabulary and its concise answer. ${SO_RULES}`,
       `Date: ${data.date}`,
       "lesson",
       obj({
         words: arr(obj({ word: str, ipa: str, partOfSpeech: str, meaning: str, example: str, somali: str, somaliNote: str })),
         grammar: obj({ title: str, explanation: str, examples: arr(str), task: str }),
+        practice: obj({ title: str, prompt: str }),
+        quickCheck: obj({ question: str, answer: str }),
       }),
     );
   });

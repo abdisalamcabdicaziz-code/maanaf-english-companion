@@ -34,5 +34,6 @@ use the editor.
 - Somali translation goes through toSomali (src/lib/translate.ts), which batches and caches — avoids one AI call per card.
 - Guest progress lives in localStorage; signed-in progress in profiles/exam_results — no anonymous Supabase sign-ups allowed.
 - Streak and exam XP rules live in src/lib/progress.ts with tests in src/test/progress.test.ts.
-- Home-screen install is manifest-only (public/manifest.webmanifest); no app-shell service worker unless offline use is requested.
-- Daily lessons are cached per level+day in localStorage so a day's words stay the same.
+- Home-screen install uses public/manifest.webmanifest; the requested offline shell uses vite-plugin-pwa through the guarded src/lib/pwa-register.ts wrapper, never in dev or Lovable previews.
+- Daily lessons are cached per level+day in localStorage so a day's words stay the same; completed pack dates and passed levels persist in Progress for guests and profiles for signed-in learners.
+- Level mastery requires seven distinct completed daily packs and a best exam score of at least 80%; manual level review stays available.

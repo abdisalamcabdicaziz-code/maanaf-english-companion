@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { Loader2, Volume2, Trophy, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
 import { generateExam, type ExamQuestion } from "@/lib/ai.functions";
 import { useApp } from "@/lib/app-state";
 import { examXp } from "@/lib/progress";
@@ -10,6 +11,8 @@ import { AppPage } from "@/components/maanaf/page";
 import { Card, PageTitle } from "@/components/maanaf/AppShell";
 import { LevelPills } from "@/components/maanaf/LevelPills";
 import { Turjun } from "@/components/maanaf/Turjun";
+import { MasteryCard } from "@/components/maanaf/MasteryCard";
+import { OnlineNotice } from "@/components/maanaf/OnlineNotice";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/exam")({
@@ -40,6 +43,8 @@ function Exam() {
       <div className="space-y-4">
         <PageTitle title="Exam" subtitle="10 questions: vocabulary, grammar and listening." />
         <LevelPills />
+        <MasteryCard />
+        <OnlineNotice liveFeature="AI exam creation and cloud saving" />
         <Card className="text-center">
           <Trophy className="mx-auto size-12 text-gold" />
           <p className="mt-2 text-lg font-extrabold">{level} Exam</p>
@@ -98,10 +103,11 @@ function Exam() {
   async function finish() {
     if (!qs) return;
     setDone(true);
-    await saveExam({
+    const advancedTo = await saveExam({
       level, score, total: qs.length, xp: examXp(score, qs.length), date: new Date().toISOString(),
       mistakes: qs.flatMap((qq, k) => (correct[k] ? [] : [{ prompt: qq.prompt, given: answers[k] ?? "", answer: qq.answer }])),
     });
+    if (advancedTo) toast.success(`${level} mastered — ${advancedTo} is now your current level!`);
   }
 
   return (
