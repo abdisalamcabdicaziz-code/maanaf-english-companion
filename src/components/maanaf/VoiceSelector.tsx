@@ -1,46 +1,71 @@
 import { useState } from "react";
-import { AudioLines, Check, Play, Venus, Mars } from "lucide-react";
+import { AudioLines, Check, ChevronDown, Play, Venus, Mars } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { useApp } from "@/lib/app-state";
-import { canSpeak, speak, VOICE_PROFILES } from "@/lib/speech";
+import { canSpeak, MAANAF_INTRO, playMaanafIntro, speak, stopSpeaking, VOICE_PROFILES, type VoiceId } from "@/lib/speech";
 import { Turjun } from "./Turjun";
+import { VoiceAvatar } from "./VoiceIdentity";
 import { cn } from "@/lib/utils";
 
 export function VoiceSelector() {
   const { voice, setVoice } = useApp();
   const [open, setOpen] = useState(false);
+  const active = VOICE_PROFILES.find((profile) => profile.id === voice) ?? VOICE_PROFILES[0]!;
+
+  function choose(id: VoiceId) {
+    setVoice(id);
+    if (id === "maanaf") playMaanafIntro();
+    else stopSpeaking();
+  }
+
+  function preview(id: VoiceId) {
+    if (id === "maanaf") playMaanafIntro();
+    else {
+      const profile = VOICE_PROFILES.find((item) => item.id === id)!;
+      speak(`Hello! I'm ${profile.name}. Let's practise English together.`, 1, undefined, id);
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <button aria-label="Choose AI voice" className="grid size-9 shrink-0 place-items-center rounded-full bg-card text-primary shadow-card">
-          <AudioLines className="size-4" />
+        <button aria-label={`AI voice: ${active.name}. Choose voice`} className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-full border border-border bg-card px-2 py-1 text-left shadow-card">
+          <VoiceAvatar voice={voice} className="size-8" />
+          <span className="min-w-0 flex-1"><span className="block text-[9px] font-bold uppercase tracking-wider text-muted-foreground">AI voice</span><span className="block truncate text-xs font-extrabold">{active.name}{voice === "maanaf" ? " · Custom" : ""}</span></span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" />
         </button>
       </DialogTrigger>
-      <DialogContent className="rounded-3xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto rounded-[24px]">
         <DialogHeader>
           <DialogTitle>Choose your AI voice</DialogTitle>
-          <DialogDescription>Used for words, your speaking coach, listening exams and stories.</DialogDescription>
+          <DialogDescription>Used for words, your speaking coach, listening exams and story narration.</DialogDescription>
         </DialogHeader>
         <div className="space-y-2">
           {VOICE_PROFILES.map((profile) => {
             const selected = voice === profile.id;
-            const GenderIcon = profile.gender === "Female" ? Venus : Mars;
+            const GenderIcon = profile.gender === "Female" ? Venus : profile.gender === "Male" ? Mars : AudioLines;
             return (
               <div key={profile.id} className={cn("flex items-center gap-3 rounded-2xl border-2 p-3", selected ? "border-primary bg-primary-soft" : "border-border bg-card")}>
-                <button onClick={() => setVoice(profile.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-pressed={selected}>
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-background text-primary"><GenderIcon className="size-5" /></span>
-                  <span className="min-w-0 flex-1"><span className="block font-extrabold">{profile.name}</span><span className="text-xs text-muted-foreground">{profile.gender} · {profile.lang}</span></span>
+                <button onClick={() => choose(profile.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left" aria-pressed={selected}>
+                  <VoiceAvatar voice={profile.id} className="size-11" />
+                  <span className="min-w-0 flex-1"><span className="block font-extrabold">{profile.name}</span><span className="flex items-center gap-1 text-xs text-muted-foreground"><GenderIcon className="size-3" />{profile.gender === "Custom" ? "Custom Voice" : profile.gender} · {profile.lang}</span></span>
                   {selected && <Check className="size-5 shrink-0 text-primary" />}
                 </button>
-                <button onClick={() => speak(`Hello! I'm ${profile.name}. Let's practise English together.`, 1, undefined, profile.id)} disabled={!canSpeak()} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground disabled:opacity-50" aria-label={`Preview ${profile.name}`}>
+                <button onClick={() => preview(profile.id)} disabled={profile.id !== "maanaf" && !canSpeak()} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary px-3 py-2 text-xs font-bold text-secondary-foreground disabled:opacity-50" aria-label={`Preview ${profile.name}`}>
                   <Play className="size-3.5" /> Test
                 </button>
               </div>
             );
           })}
         </div>
-        <p className="text-xs leading-relaxed text-muted-foreground">MAANAF matches each preset to the closest voice installed on your device, so the exact sound and accent can vary. Pitch and pacing keep the presets distinct.</p>
-        <Turjun text="Choose a female or male voice. The exact sound depends on your device. Your choice is used for lessons, the speaking coach and stories." compact />
+        {voice === "maanaf" && (
+          <div className="rounded-2xl border border-primary/20 bg-card p-3">
+            <p className="text-xs font-bold text-primary">Welcome transcript</p>
+            <p className="mt-1 text-sm leading-relaxed">{MAANAF_INTRO}</p>
+          </div>
+        )}
+        <p className="text-xs leading-relaxed text-muted-foreground">MAANAF plays your uploaded welcome recording when selected or tested. Other spoken text uses the closest device voice; exact sound and accent can vary.</p>
+        <Turjun text="Choose a custom, female or male voice. MAANAF plays a recorded welcome. The exact sound of other spoken text depends on your device." compact />
       </DialogContent>
     </Dialog>
   );

@@ -1,9 +1,8 @@
-# MAANAF update
+# MAANAF finishing update
 
-- [ ] Complete MAANAF renaming
-- [ ] Add saved male/female voice selector and previews everywhere audio is used
-- [ ] Add six 350–450-word multi-speaker stories with paced narration and Turjun
-- [ ] Add daily-pack review, completion, cloud/guest mastery and automatic advancement
-- [ ] Add guarded offline shell and online-only feature notices
-- [ ] Add native share/copy link and no-Play-Store install guidance
-- [ ] Add mastery tests and verify guest flow, audio controls and offline build
+- [ ] Add MAANAF custom voice, portrait, welcome recording and speech fallback
+- [ ] Show active voice identity and welcome transcript in the voice bar and speaking screen
+- [ ] Connect six complete multi-speaker stories with paced playback and paragraph Turjun
+- [ ] Add a searchable world-language picker with cached live translations alongside Somali
+- [ ] Verify A1–C2 mastery, offline shell and friend sharing remain intact
+- [ ] Run focused tests and browser checks; fix all observed errors and save the changes

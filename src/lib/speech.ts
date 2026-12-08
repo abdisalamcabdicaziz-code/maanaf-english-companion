@@ -1,15 +1,20 @@
-export type VoiceId = "clara" | "maya" | "liam" | "noah";
+import maanafAudio from "@/assets/maanaf-intro.aac.asset.json";
+
+export type VoiceId = "maanaf" | "clara" | "maya" | "liam" | "noah";
 export type VoiceProfile = {
   id: VoiceId;
   name: string;
-  gender: "Female" | "Male";
+  gender: "Female" | "Male" | "Custom";
   lang: "en-US" | "en-GB";
   pitch: number;
   pace: number;
   preferredNames: RegExp;
 };
 
+export const MAANAF_INTRO = "Welcome to Maanaf! Hello, let's learn English step by step. I am grateful for your help today. I want to improve my English every day. Learning a language is a wonderful journey. Speak English with confidence. Every day brings a new opportunity to learn. Listen carefully and repeat after me. You are doing great. Keep going. Good luck with your practice today.";
+
 export const VOICE_PROFILES: VoiceProfile[] = [
+  { id: "maanaf", name: "MAANAF", gender: "Custom", lang: "en-US", pitch: 0.94, pace: 0.96, preferredNames: /daniel|david|alex|fred|aaron|google us english|arthur|guy/i },
   { id: "clara", name: "Clara", gender: "Female", lang: "en-US", pitch: 1.08, pace: 1, preferredNames: /samantha|aria|jenny|zira|google us english|ava|allison/i },
   { id: "maya", name: "Maya", gender: "Female", lang: "en-GB", pitch: 0.98, pace: 0.94, preferredNames: /libby|sonia|serena|kate|stephanie|google uk english female|hazel/i },
   { id: "liam", name: "Liam", gender: "Male", lang: "en-US", pitch: 0.88, pace: 0.96, preferredNames: /guy|david|alex|fred|aaron|google us english|arthur/i },
@@ -20,9 +25,10 @@ const VOICE_KEY = "maanaf-voice";
 let cachedVoice: SpeechSynthesisVoice | null = null;
 let cachedVoiceId: VoiceId | null = null;
 let speakSequence = 0;
+let currentAudio: HTMLAudioElement | null = null;
 
 export function getVoiceProfile(id?: string | null): VoiceProfile {
-  return VOICE_PROFILES.find((v) => v.id === id) ?? VOICE_PROFILES[0]!;
+  return VOICE_PROFILES.find((v) => v.id === id) ?? VOICE_PROFILES[1]!;
 }
 
 export function getStoredVoice(): VoiceId {
@@ -47,9 +53,9 @@ function pickVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
   const sameLang = voices.filter((v) => v.lang.replace("_", "-") === profile.lang);
   const nearbyLang = voices.filter((v) => v.lang.startsWith(profile.lang.slice(0, 2)));
-  const genderNames = profile.gender === "Female"
-    ? /female|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i
-    : /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i;
+  const genderNames = profile.gender === "Male" || profile.gender === "Custom"
+    ? /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i
+    : /female|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i;
   const voice = sameLang.find((v) => profile.preferredNames.test(v.name))
     ?? nearbyLang.find((v) => profile.preferredNames.test(v.name))
     ?? sameLang.find((v) => genderNames.test(v.name))
@@ -74,9 +80,17 @@ export function canSpeak(): boolean {
   return typeof window !== "undefined" && "speechSynthesis" in window;
 }
 
+function stopCurrentAudio(): void {
+  if (!currentAudio) return;
+  currentAudio.pause();
+  currentAudio.currentTime = 0;
+  currentAudio = null;
+}
+
 export type SpeakOptions = { rate?: number; voice?: VoiceId; pitch?: number; onEnd?: () => void };
 
 export function speakWithOptions(text: string, options: SpeakOptions = {}): void {
+  stopCurrentAudio();
   if (!canSpeak()) { options.onEnd?.(); return; }
   const profile = getVoiceProfile(options.voice ?? getStoredVoice());
   const synth = window.speechSynthesis;
@@ -103,8 +117,35 @@ export function speak(text: string, rate = 1, onEnd?: () => void, voice?: VoiceI
   speakWithOptions(text, options);
 }
 
+/** Plays the supplied MAANAF welcome. Dynamic lesson text still uses speech synthesis. */
+export function playMaanafIntro(onEnd?: () => void): void {
+  if (typeof window === "undefined") { onEnd?.(); return; }
+  stopSpeaking();
+  const sequence = ++speakSequence;
+  const audio = new Audio(maanafAudio.url);
+  currentAudio = audio;
+  audio.preload = "auto";
+  let finished = false;
+  const finish = () => {
+    if (finished || sequence !== speakSequence) return;
+    finished = true;
+    if (currentAudio === audio) currentAudio = null;
+    onEnd?.();
+  };
+  const fallback = () => {
+    if (finished || sequence !== speakSequence) return;
+    finished = true;
+    if (currentAudio === audio) currentAudio = null;
+    speak(MAANAF_INTRO, 1, onEnd, "maanaf");
+  };
+  audio.onended = finish;
+  audio.onerror = fallback;
+  audio.play().catch(fallback);
+}
+
 export function stopSpeaking(): void {
   speakSequence += 1;
+  stopCurrentAudio();
   if (canSpeak()) window.speechSynthesis.cancel();
 }
 

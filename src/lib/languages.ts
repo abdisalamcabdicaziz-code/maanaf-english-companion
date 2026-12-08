@@ -1,0 +1,88 @@
+export type Language = { code: string; name: string; nativeName: string };
+
+// English is the learning language and Somali already has its own Turjun control.
+export const TRANSLATION_LANGUAGES: Language[] = [
+  { code: "af", name: "Afrikaans", nativeName: "Afrikaans" },
+  { code: "sq", name: "Albanian", nativeName: "Shqip" },
+  { code: "am", name: "Amharic", nativeName: "አማርኛ" },
+  { code: "ar", name: "Arabic", nativeName: "العربية" },
+  { code: "hy", name: "Armenian", nativeName: "Հայերեն" },
+  { code: "az", name: "Azerbaijani", nativeName: "Azərbaycanca" },
+  { code: "eu", name: "Basque", nativeName: "Euskara" },
+  { code: "bn", name: "Bengali", nativeName: "বাংলা" },
+  { code: "bs", name: "Bosnian", nativeName: "Bosanski" },
+  { code: "bg", name: "Bulgarian", nativeName: "Български" },
+  { code: "ca", name: "Catalan", nativeName: "Català" },
+  { code: "zh", name: "Chinese (Mandarin)", nativeName: "中文" },
+  { code: "hr", name: "Croatian", nativeName: "Hrvatski" },
+  { code: "cs", name: "Czech", nativeName: "Čeština" },
+  { code: "da", name: "Danish", nativeName: "Dansk" },
+  { code: "nl", name: "Dutch", nativeName: "Nederlands" },
+  { code: "et", name: "Estonian", nativeName: "Eesti" },
+  { code: "fil", name: "Filipino", nativeName: "Filipino" },
+  { code: "fi", name: "Finnish", nativeName: "Suomi" },
+  { code: "fr", name: "French", nativeName: "Français" },
+  { code: "ka", name: "Georgian", nativeName: "ქართული" },
+  { code: "de", name: "German", nativeName: "Deutsch" },
+  { code: "el", name: "Greek", nativeName: "Ελληνικά" },
+  { code: "gu", name: "Gujarati", nativeName: "ગુજરાતી" },
+  { code: "ha", name: "Hausa", nativeName: "Hausa" },
+  { code: "he", name: "Hebrew", nativeName: "עברית" },
+  { code: "hi", name: "Hindi", nativeName: "हिन्दी" },
+  { code: "hu", name: "Hungarian", nativeName: "Magyar" },
+  { code: "is", name: "Icelandic", nativeName: "Íslenska" },
+  { code: "id", name: "Indonesian", nativeName: "Bahasa Indonesia" },
+  { code: "ga", name: "Irish", nativeName: "Gaeilge" },
+  { code: "it", name: "Italian", nativeName: "Italiano" },
+  { code: "ja", name: "Japanese", nativeName: "日本語" },
+  { code: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ" },
+  { code: "kk", name: "Kazakh", nativeName: "Қазақша" },
+  { code: "km", name: "Khmer", nativeName: "ខ្មែរ" },
+  { code: "ko", name: "Korean", nativeName: "한국어" },
+  { code: "ku", name: "Kurdish", nativeName: "Kurdî" },
+  { code: "lv", name: "Latvian", nativeName: "Latviešu" },
+  { code: "lt", name: "Lithuanian", nativeName: "Lietuvių" },
+  { code: "mk", name: "Macedonian", nativeName: "Македонски" },
+  { code: "ms", name: "Malay", nativeName: "Bahasa Melayu" },
+  { code: "ml", name: "Malayalam", nativeName: "മലയാളം" },
+  { code: "mt", name: "Maltese", nativeName: "Malti" },
+  { code: "mr", name: "Marathi", nativeName: "मराठी" },
+  { code: "mn", name: "Mongolian", nativeName: "Монгол" },
+  { code: "ne", name: "Nepali", nativeName: "नेपाली" },
+  { code: "no", name: "Norwegian", nativeName: "Norsk" },
+  { code: "ps", name: "Pashto", nativeName: "پښتو" },
+  { code: "fa", name: "Persian", nativeName: "فارسی" },
+  { code: "pl", name: "Polish", nativeName: "Polski" },
+  { code: "pt", name: "Portuguese", nativeName: "Português" },
+  { code: "pa", name: "Punjabi", nativeName: "ਪੰਜਾਬੀ" },
+  { code: "ro", name: "Romanian", nativeName: "Română" },
+  { code: "ru", name: "Russian", nativeName: "Русский" },
+  { code: "sr", name: "Serbian", nativeName: "Српски" },
+  { code: "sk", name: "Slovak", nativeName: "Slovenčina" },
+  { code: "sl", name: "Slovenian", nativeName: "Slovenščina" },
+  { code: "es", name: "Spanish", nativeName: "Español" },
+  { code: "sw", name: "Swahili", nativeName: "Kiswahili" },
+  { code: "sv", name: "Swedish", nativeName: "Svenska" },
+  { code: "ta", name: "Tamil", nativeName: "தமிழ்" },
+  { code: "te", name: "Telugu", nativeName: "తెలుగు" },
+  { code: "th", name: "Thai", nativeName: "ไทย" },
+  { code: "tr", name: "Turkish", nativeName: "Türkçe" },
+  { code: "uk", name: "Ukrainian", nativeName: "Українська" },
+  { code: "ur", name: "Urdu", nativeName: "اردو" },
+  { code: "vi", name: "Vietnamese", nativeName: "Tiếng Việt" },
+  { code: "cy", name: "Welsh", nativeName: "Cymraeg" },
+  { code: "yo", name: "Yoruba", nativeName: "Yorùbá" },
+  { code: "zu", name: "Zulu", nativeName: "isiZulu" },
+];
+
+export function getLanguage(code: string | null): Language | null {
+  return TRANSLATION_LANGUAGES.find((language) => language.code === code) ?? null;
+}
+
+export function searchLanguages(query: string): Language[] {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return TRANSLATION_LANGUAGES;
+  return TRANSLATION_LANGUAGES.filter((language) =>
+    `${language.name} ${language.nativeName} ${language.code}`.toLocaleLowerCase().includes(needle),
+  );
+}

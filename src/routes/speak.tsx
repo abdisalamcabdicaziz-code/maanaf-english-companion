@@ -8,6 +8,7 @@ import { createRecognizer, speak } from "@/lib/speech";
 import { AppPage } from "@/components/maanaf/page";
 import { PageTitle } from "@/components/maanaf/AppShell";
 import { Turjun } from "@/components/maanaf/Turjun";
+import { ActiveVoiceCard } from "@/components/maanaf/VoiceIdentity";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/speak")({
@@ -86,6 +87,7 @@ function Speak() {
     return (
       <div>
         <PageTitle title="Speak with your coach" subtitle="Pick a topic and talk — by voice or by typing." />
+        <div className="mb-4"><ActiveVoiceCard /></div>
         <div className="grid grid-cols-2 gap-3">
           {TOPICS.map((t) => (
             <button key={t.id} onClick={() => start(t)} className={cn("rounded-[20px] bg-card p-4 text-left shadow-card transition hover:-translate-y-0.5", t.id === "Free Talk" && "col-span-2 bg-hero text-primary-foreground")}>
@@ -104,6 +106,7 @@ function Speak() {
         <h1 className="min-w-0 truncate text-xl font-extrabold">{TOPICS.find((t) => t.id === topic)?.emoji} {topic}</h1>
         <button onClick={() => { setTopic(null); setMsgs([]); }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-xs font-bold shadow-card"><RotateCcw className="size-3.5" /> New topic</button>
       </div>
+      <div className="mb-3"><ActiveVoiceCard compact /></div>
       <div className="space-y-3 pb-24">
         {msgs.map((m, i) => (
           <div key={i} className={cn("flex", m.role === "user" ? "justify-end" : "justify-start")}>

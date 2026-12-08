@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { addActivity, completeDailyPack, emptyProgress, levelMastery, nextLevel, normalizeProgress, recordExam, todayKey, type ExamRecord, type Progress } from "./progress";
 import { getStoredVoice, storeVoice, type VoiceId } from "./speech";
+import { getLanguage } from "./languages";
 
 export const LEVELS = ["A1", "A2", "B1", "B2", "C1", "C2"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -15,6 +16,8 @@ type Ctx = {
   progress: Progress;
   somaliOn: boolean;
   setSomaliOn: (v: boolean) => void;
+  translationLanguage: string | null;
+  setTranslationLanguage: (code: string | null) => void;
   level: Level;
   setLevel: (l: Level) => void;
   voice: VoiceId;
@@ -37,21 +40,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [displayName, setDisplayName] = useState("Learner");
   const [progress, setProgress] = useState<Progress>(emptyProgress);
   const [somaliOn, setSomaliOnState] = useState(false);
+  const [translationLanguage, setTranslationLanguageState] = useState<string | null>(null);
   const [level, setLevelState] = useState<Level>("A1");
   const [voice, setVoiceState] = useState<VoiceId>("clara");
 
   useEffect(() => {
     try {
-      const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}") as { so?: boolean; level?: Level };
+      const p = JSON.parse(localStorage.getItem(PREF_KEY) ?? "{}") as { so?: boolean; level?: Level; language?: string | null };
       if (p.so) setSomaliOnState(true);
       if (p.level && LEVELS.includes(p.level)) setLevelState(p.level);
+      if (p.language !== undefined) setTranslationLanguageState(getLanguage(p.language)?.code ?? null);
     } catch { /* Keep default preferences. */ }
     setVoiceState(getStoredVoice());
   }, []);
 
-  const savePrefs = (so: boolean, lv: Level) => localStorage.setItem(PREF_KEY, JSON.stringify({ so, level: lv }));
-  const setSomaliOn = (v: boolean) => { setSomaliOnState(v); savePrefs(v, level); };
-  const setLevel = (l: Level) => { setLevelState(l); savePrefs(somaliOn, l); };
+  const savePrefs = (so: boolean, lv: Level, language: string | null) => {
+    try { localStorage.setItem(PREF_KEY, JSON.stringify({ so, level: lv, language })); } catch { /* Preferences still apply for this session. */ }
+  };
+  const setSomaliOn = (v: boolean) => { setSomaliOnState(v); savePrefs(v, level, translationLanguage); };
+  const setLevel = (l: Level) => { setLevelState(l); savePrefs(somaliOn, l, translationLanguage); };
+  const setTranslationLanguage = (code: string | null) => {
+    const valid = getLanguage(code)?.code ?? null;
+    setTranslationLanguageState(valid);
+    savePrefs(somaliOn, level, valid);
+  };
   const setVoice = (v: VoiceId) => { setVoiceState(v); storeVoice(v); };
 
   const loadUser = useCallback(async (u: User) => {
@@ -108,9 +120,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [persist]);
 
   const value = useMemo<Ctx>(() => ({
-    mode, user, displayName, progress, somaliOn, setSomaliOn, level, setLevel, voice, setVoice,
+    mode, user, displayName, progress, somaliOn, setSomaliOn, translationLanguage, setTranslationLanguage, level, setLevel, voice, setVoice,
     startGuest: () => {
-      localStorage.setItem(GUEST_KEY, JSON.stringify(progress));
+      try { localStorage.setItem(GUEST_KEY, JSON.stringify(progress)); } catch { /* Guest mode still works for this session. */ }
       setDisplayName("Guest"); setMode("guest");
     },
     signOut: async () => {
@@ -135,7 +147,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       return null;
     },
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [mode, user, displayName, progress, somaliOn, level, voice, update]);
+  }), [mode, user, displayName, progress, somaliOn, translationLanguage, level, voice, update]);
 
   return <AppCtx.Provider value={value}>{children}</AppCtx.Provider>;
 }

@@ -17,6 +17,22 @@ export const translateToSomali = createServerFn({ method: "POST" })
     return r.translations;
   });
 
+export const translateToWorldLanguage = createServerFn({ method: "POST" })
+  .inputValidator((d) => z.object({
+    texts: z.array(z.string().max(2000)).min(1).max(40),
+    targetCode: z.string().regex(/^[a-z]{2,3}$/),
+    targetLanguage: z.string().trim().min(2).max(60),
+  }).parse(d))
+  .handler(async ({ data }) => {
+    const r = await askJSON<{ translations: string[] }>(
+      `Translate each English item into ${data.targetLanguage} (language code ${data.targetCode}). Return exactly one natural, accurate translation per item in the same order. Do not explain or transliterate unless that is normal for the target language.`,
+      JSON.stringify(data.texts),
+      "world_translations",
+      obj({ translations: arr(str) }),
+    );
+    return r.translations;
+  });
+
 export type DailyWord = { word: string; ipa: string; partOfSpeech: string; meaning: string; example: string; somali: string; somaliNote: string };
 export type GrammarLesson = { title: string; explanation: string; examples: string[]; task: string };
 export type PracticePrompt = { title: string; prompt: string };

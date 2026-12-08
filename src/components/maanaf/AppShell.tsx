@@ -6,6 +6,7 @@ import { currentStreak, todayKey } from "@/lib/progress";
 import { LogoMark } from "./Logo";
 import { Switch } from "@/components/ui/switch";
 import { VoiceSelector } from "./VoiceSelector";
+import { LanguagePicker } from "./LanguagePicker";
 import { cn } from "@/lib/utils";
 
 const tabs = [
@@ -24,17 +25,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="mx-auto flex min-h-screen max-w-lg flex-col">
       <header className="sticky top-0 z-30 border-b border-border/60 bg-background/90 backdrop-blur-md">
-        <div className="flex items-center gap-2 px-4 py-2.5">
+        <div className="flex items-center gap-2 px-4 pb-1.5 pt-2.5">
           <LogoMark className="size-8" />
           <span className="min-w-0 truncate text-lg font-extrabold tracking-tight">MAANAF</span>
           <span className="ml-auto inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-sm font-bold shadow-card">
             <Flame className="size-4 text-primary" />{currentStreak(progress, todayKey())}
           </span>
-          <VoiceSelector />
           <label className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-xs font-bold shadow-card">
             SO: {somaliOn ? "On" : "Off"}
             <Switch checked={somaliOn} onCheckedChange={setSomaliOn} aria-label="Somali translations" />
           </label>
+        </div>
+        <div className="flex items-center gap-2 px-4 pb-2">
+          <VoiceSelector />
+          <LanguagePicker />
         </div>
       </header>
       <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
