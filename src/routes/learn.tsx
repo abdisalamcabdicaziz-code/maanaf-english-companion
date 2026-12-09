@@ -68,7 +68,7 @@ function Learn() {
   const q = useQuery({
     queryKey: ["lesson", level, selectedDate],
     staleTime: Infinity,
-    retry: 1,
+    retry: false,
     queryFn: async () => {
       const cached = cachedLesson(level, selectedDate);
       if (cached) return cached;

@@ -20,7 +20,7 @@ export async function askJSON<T>(instructions: string, input: string, name: stri
     if (e instanceof GatewayError) {
       console.error("AI gateway error", e.code, e.httpStatus);
       if (e.httpStatus === 429) throw new Error("The tutor is busy. Please try again in a moment.");
-      if (e.httpStatus === 402) throw new Error("AI credits have run out for this app.");
+      if (e.httpStatus === 402) throw new Error("AI credits have run out for MAANAF. The app owner needs to add credits before live coaching and new translations can resume. You can still read stories and review saved lessons.");
     } else console.error(e);
     throw new Error("The tutor could not answer right now. Please try again.");
   }

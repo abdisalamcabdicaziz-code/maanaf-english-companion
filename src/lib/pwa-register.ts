@@ -29,7 +29,7 @@ export function registerOfflineShell(): void {
     immediate: true,
     onRegisteredSW(_url, registration) {
       if (!registration) return;
-      const cacheKey = `workbox-runtime-${registration.scope}`;
+      const cacheKey = "maanaf-pages";
       void caches.open(cacheKey).then((cache) => cache.match(location.pathname).then((hit) => {
         if (!hit) { void cache.add(location.pathname); }
       })).catch(() => { /* Navigation caching still works after the next visit. */ });

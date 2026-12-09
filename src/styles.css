@@ -173,3 +173,14 @@
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+.voice-portrait { --voice-skin: oklch(0.79 0.07 55); --voice-hair: oklch(0.25 0.03 35); }
+.voice-portrait-clara { --voice-backdrop: oklch(0.93 0.06 155); --voice-shirt: oklch(0.48 0.12 155); --voice-hair: oklch(0.42 0.09 65); }
+.voice-portrait-maya { --voice-backdrop: oklch(0.94 0.055 65); --voice-shirt: oklch(0.58 0.16 30); --voice-skin: oklch(0.65 0.09 50); }
+.voice-portrait-liam { --voice-backdrop: oklch(0.93 0.045 240); --voice-shirt: oklch(0.5 0.12 240); }
+.voice-portrait-noah { --voice-backdrop: oklch(0.94 0.07 95); --voice-shirt: oklch(0.5 0.06 95); --voice-skin: oklch(0.59 0.09 50); }
+@utility fill-voice-backdrop { fill: var(--voice-backdrop); }
+@utility fill-voice-shirt { fill: var(--voice-shirt); }
+@utility fill-voice-skin { fill: var(--voice-skin); }
+@utility fill-voice-hair { fill: var(--voice-hair); }
+@utility stroke-voice-hair { stroke: var(--voice-hair); }

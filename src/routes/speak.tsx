@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Loader2, Mic, MicOff, Send, Volume2, RotateCcw } from "lucide-react";
 import { tutorChat } from "@/lib/ai.functions";
 import { useApp } from "@/lib/app-state";
-import { createRecognizer, speak } from "@/lib/speech";
+import { createRecognizer, playMaanafIntro, speak, stopSpeaking } from "@/lib/speech";
+import { Button } from "@/components/ui/button";
 import { AppPage } from "@/components/maanaf/page";
 import { PageTitle } from "@/components/maanaf/AppShell";
 import { Turjun } from "@/components/maanaf/Turjun";
@@ -27,7 +28,7 @@ const TOPICS = [
 type Msg = { role: "user" | "assistant"; content: string; corrected?: string; note?: string; ok?: boolean };
 
 function Speak() {
-  const { level, earnXp } = useApp();
+  const { level, earnXp, voice } = useApp();
   const send = useServerFn(tutorChat);
   const [topic, setTopic] = useState<string | null>(null);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -35,25 +36,34 @@ function Speak() {
   const [busy, setBusy] = useState(false);
   const [listening, setListening] = useState(false);
   const [micSupported, setMicSupported] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const conversation = useRef(0);
   const recRef = useRef<ReturnType<typeof createRecognizer>>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { setMicSupported(createRecognizer() !== null); }, []);
+  useEffect(() => () => { conversation.current += 1; recRef.current?.stop(); stopSpeaking(); }, []);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [msgs, busy]);
 
   function start(t: (typeof TOPICS)[number]) {
+    conversation.current += 1;
+    setError(null);
     setTopic(t.id);
     setMsgs([{ role: "assistant", content: t.opener }]);
-    speak(t.opener);
+    if (voice === "maanaf") playMaanafIntro();
+    else speak(t.opener, 1, undefined, voice);
   }
 
   async function submit(text: string) {
     const content = text.trim();
     if (!content || busy || !topic) return;
     const next: Msg[] = [...msgs, { role: "user", content }];
+    const currentConversation = conversation.current;
+    setError(null);
     setMsgs(next); setInput(""); setBusy(true);
     try {
       const r = await send({ data: { topic, level, messages: next.slice(-20).map((m) => ({ role: m.role, content: m.content })) } });
+      if (currentConversation !== conversation.current) return;
       setMsgs((m) => {
         const copy = [...m];
         const last = copy[copy.length - 1];
@@ -63,8 +73,11 @@ function Speak() {
       speak(r.reply);
       earnXp(r.hasMistake ? 3 : 5);
     } catch (e) {
-      setMsgs((m) => [...m, { role: "assistant", content: e instanceof Error ? e.message : "Sorry, please try again." }]);
-    } finally { setBusy(false); }
+      if (currentConversation !== conversation.current) return;
+      setError(e instanceof Error ? e.message : "The coach could not reply. Please try again.");
+      setMsgs(next.slice(0, -1));
+      setInput(content);
+    } finally { if (currentConversation === conversation.current) setBusy(false); }
   }
 
   function toggleMic() {
@@ -78,9 +91,9 @@ function Speak() {
       setInput(finalText);
     };
     rec.onend = () => { setListening(false); if (finalText.trim()) void submit(finalText); };
-    rec.onerror = () => setListening(false);
+    rec.onerror = () => { finalText = ""; setListening(false); setError("Microphone access failed. Allow microphone access or type your message instead."); };
     setListening(true);
-    rec.start();
+    try { rec.start(); } catch { setListening(false); setError("The microphone could not start. Please type your message instead."); }
   }
 
   if (!topic) {
@@ -104,7 +117,7 @@ function Speak() {
     <div className="flex flex-col">
       <div className="mb-3 flex items-center justify-between gap-2">
         <h1 className="min-w-0 truncate text-xl font-extrabold">{TOPICS.find((t) => t.id === topic)?.emoji} {topic}</h1>
-        <button onClick={() => { setTopic(null); setMsgs([]); }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-xs font-bold shadow-card"><RotateCcw className="size-3.5" /> New topic</button>
+        <Button variant="outline" onClick={() => { conversation.current += 1; recRef.current?.stop(); stopSpeaking(); setTopic(null); setMsgs([]); setBusy(false); setListening(false); setInput(""); setError(null); }} className="inline-flex shrink-0 items-center gap-1 rounded-full bg-card px-3 py-1.5 text-xs font-bold shadow-card"><RotateCcw className="size-3.5" /> New topic</Button>
       </div>
       <div className="mb-3"><ActiveVoiceCard compact /></div>
       <div className="space-y-3 pb-24">
@@ -131,6 +144,7 @@ function Speak() {
           </div>
         ))}
         {busy && <div className="inline-flex items-center gap-2 rounded-full bg-card px-4 py-2 text-sm text-muted-foreground shadow-card"><Loader2 className="size-4 animate-spin text-primary" /> Coach is thinking…</div>}
+        {error && <div role="alert" className="border-l-4 border-destructive bg-card p-3 text-sm"><p>{error}</p><Turjun text={error} compact /></div>}
         <div ref={endRef} />
       </div>
       <form onSubmit={(e) => { e.preventDefault(); void submit(input); }} className="fixed inset-x-0 bottom-[68px] z-20 mx-auto flex max-w-lg gap-2 bg-background/95 px-4 py-2 backdrop-blur-md">

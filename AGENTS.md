@@ -37,3 +37,4 @@ use the editor.
 - Home-screen install uses public/manifest.webmanifest; the requested offline shell uses vite-plugin-pwa through the guarded src/lib/pwa-register.ts wrapper, never in dev or Lovable previews.
 - Daily lessons are cached per level+day in localStorage so a day's words stay the same; completed pack dates and passed levels persist in Progress for guests and profiles for signed-in learners.
 - Level mastery requires seven distinct completed daily packs and a best exam score of at least 80%; manual level review stays available.
+- Voice identity and playback share speech.ts profiles; recorded custom welcomes remain separate from dynamic device speech, with explicitly compatible fallback only, to avoid falsely implying voice cloning.

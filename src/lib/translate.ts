@@ -51,8 +51,9 @@ async function flushWorld(code: string) {
   const queueForLanguage = worldQueues.get(code) ?? [];
   const batch = queueForLanguage.splice(0, 30);
   if (queueForLanguage.length) worldTimers.set(code, setTimeout(() => void flushWorld(code), 20));
-  if (!batch.length) return;
-  const language = batch[0]!.language;
+  const first = batch[0];
+  if (!first) return;
+  const language = first.language;
   try {
     const out = await translateToWorldLanguage({ data: { texts: batch.map((item) => item.text), targetCode: code, targetLanguage: language.name } });
     batch.forEach((item, index) => {

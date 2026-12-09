@@ -1,4 +1,5 @@
-import maanafAudio from "@/assets/maanaf-intro.aac.asset.json";
+import maanafAudio from "@/assets/maanaf-recorder.aac.asset.json";
+import { toast } from "sonner";
 
 export type VoiceId = "maanaf" | "clara" | "maya" | "liam" | "noah";
 export type VoiceProfile = {
@@ -11,10 +12,10 @@ export type VoiceProfile = {
   preferredNames: RegExp;
 };
 
-export const MAANAF_INTRO = "Welcome to Maanaf! Hello, let's learn English step by step. I am grateful for your help today. I want to improve my English every day. Learning a language is a wonderful journey. Speak English with confidence. Every day brings a new opportunity to learn. Listen carefully and repeat after me. You are doing great. Keep going. Good luck with your practice today.";
+export const MAANAF_INTRO = "Let's practice English together";
 
 export const VOICE_PROFILES: VoiceProfile[] = [
-  { id: "maanaf", name: "MAANAF", gender: "Custom", lang: "en-US", pitch: 0.94, pace: 0.96, preferredNames: /daniel|david|alex|fred|aaron|google us english|arthur|guy/i },
+  { id: "maanaf", name: "MAANAF", gender: "Custom", lang: "en-US", pitch: 0.94, pace: 0.96, preferredNames: /daniel|david|alex|fred|aaron|arthur|guy/i },
   { id: "clara", name: "Clara", gender: "Female", lang: "en-US", pitch: 1.08, pace: 1, preferredNames: /samantha|aria|jenny|zira|google us english|ava|allison/i },
   { id: "maya", name: "Maya", gender: "Female", lang: "en-GB", pitch: 0.98, pace: 0.94, preferredNames: /libby|sonia|serena|kate|stephanie|google uk english female|hazel/i },
   { id: "liam", name: "Liam", gender: "Male", lang: "en-US", pitch: 0.88, pace: 0.96, preferredNames: /guy|david|alex|fred|aaron|google us english|arthur/i },
@@ -28,7 +29,9 @@ let speakSequence = 0;
 let currentAudio: HTMLAudioElement | null = null;
 
 export function getVoiceProfile(id?: string | null): VoiceProfile {
-  return VOICE_PROFILES.find((v) => v.id === id) ?? VOICE_PROFILES[1]!;
+  const profile = VOICE_PROFILES.find((v) => v.id === id) ?? VOICE_PROFILES.find((v) => v.id === "clara");
+  if (!profile) throw new Error("Voice profiles are unavailable.");
+  return profile;
 }
 
 export function getStoredVoice(): VoiceId {
@@ -51,8 +54,14 @@ function pickVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
   if (cachedVoice && cachedVoiceId === profile.id) return cachedVoice;
   const voices = window.speechSynthesis.getVoices();
-  const sameLang = voices.filter((v) => v.lang.replace("_", "-") === profile.lang);
-  const nearbyLang = voices.filter((v) => v.lang.startsWith(profile.lang.slice(0, 2)));
+  // A custom recording is not a cloned TTS voice. Only explicitly male device
+  // voices may read dynamic MAANAF text; never silently use Clara or a default.
+  const eligible = profile.id === "maanaf" ? voices.filter((v) =>
+    /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i.test(v.name)
+    && !/female|clara|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i.test(v.name)
+  ) : voices;
+  const sameLang = eligible.filter((v) => v.lang.replace("_", "-") === profile.lang);
+  const nearbyLang = eligible.filter((v) => v.lang.startsWith(profile.lang.slice(0, 2)));
   const genderNames = profile.gender === "Male" || profile.gender === "Custom"
     ? /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i
     : /female|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i;
@@ -62,7 +71,7 @@ function pickVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
     ?? nearbyLang.find((v) => genderNames.test(v.name))
     ?? sameLang[0]
     ?? nearbyLang[0]
-    ?? voices.find((v) => v.lang.startsWith("en"))
+    ?? eligible.find((v) => v.lang.startsWith("en"))
     ?? null;
   cachedVoice = voice;
   cachedVoiceId = profile.id;
@@ -98,6 +107,11 @@ export function speakWithOptions(text: string, options: SpeakOptions = {}): void
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = pickVoice(profile);
+  if (profile.id === "maanaf" && !voice) {
+    toast.error("MAANAF's recording is available through Welcome. This device has no compatible male voice for new text; choose another voice to hear lessons and replies.");
+    options.onEnd?.();
+    return;
+  }
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? profile.lang;
   utterance.rate = Math.max(0.5, Math.min(1.4, (options.rate ?? 1) * profile.pace));

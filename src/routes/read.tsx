@@ -4,7 +4,6 @@ import { ArrowLeft, Pause, Play } from "lucide-react";
 import { stories, type Story } from "@/lib/stories";
 import { useApp } from "@/lib/app-state";
 import { getVoiceProfile, speakWithOptions, stopSpeaking } from "@/lib/speech";
-import { toSomali } from "@/lib/translate";
 import { AppPage } from "@/components/maanaf/page";
 import { Card, PageTitle } from "@/components/maanaf/AppShell";
 import { LevelPills } from "@/components/maanaf/LevelPills";
@@ -54,6 +53,10 @@ function Reader({ story, onBack }: { story: Story; onBack: () => void }) {
   const playingRef = useRef(false);
   const rewarded = useRef(false);
   const pauseTimer = useRef<number | null>(null);
+  const rateRef = useRef(rate);
+  const voiceRef = useRef(voice);
+  rateRef.current = rate;
+  voiceRef.current = voice;
 
   function clearPause() {
     if (pauseTimer.current !== null) window.clearTimeout(pauseTimer.current);
@@ -78,8 +81,8 @@ function Reader({ story, onBack }: { story: Story; onBack: () => void }) {
     }
     setIdx(index);
     speakWithOptions(turn.text, {
-      rate: rate * turn.pace,
-      voice: turn.voice ?? voice,
+      rate: rateRef.current * turn.pace,
+      voice: turn.voice ?? voiceRef.current,
       onEnd: () => {
         if (!playingRef.current) return;
         pauseTimer.current = window.setTimeout(() => {
@@ -141,7 +144,7 @@ function Reader({ story, onBack }: { story: Story; onBack: () => void }) {
                 <div className="min-w-0 flex-1"><p className="text-xs font-extrabold">{turn.speaker}</p><p className="text-[10px] text-muted-foreground">{turn.role === "narrator" ? "Narrator" : getVoiceProfile(turnVoice).name} · {(turn.pauseAfter / 1000).toFixed(1)}s pause</p></div>
               </div>
               <button onClick={() => hearParagraph(index)} className="text-left text-[15px] leading-7 hover:text-primary" aria-label={`Hear ${turn.speaker}, paragraph ${index + 1}`}>{turn.text}</button>
-              {lineSo ? <ForcedTurjun text={turn.text} /> : <Turjun text={turn.text} compact />}
+              <Turjun text={turn.text} compact forceSomali={lineSo} />
             </article>
           );
         })}
@@ -150,13 +153,3 @@ function Reader({ story, onBack }: { story: Story; onBack: () => void }) {
   );
 }
 
-// Line-by-line mode: the same cached Somali translation, always open.
-function ForcedTurjun({ text }: { text: string }) {
-  const [value, setValue] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    toSomali(text).then((translated) => alive && setValue(translated)).catch(() => alive && setValue("—"));
-    return () => { alive = false; };
-  }, [text]);
-  return <p lang="so" className="mt-2 border-l-4 border-primary pl-2 text-sm text-muted-foreground">🇸🇴 {value ?? "…"}</p>;
-}

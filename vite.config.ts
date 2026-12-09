@@ -30,12 +30,17 @@ export default defineConfig({
             {
               urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
               handler: "NetworkFirst",
-              options: { networkTimeoutSeconds: 3 },
+              options: { cacheName: "maanaf-pages", networkTimeoutSeconds: 3 },
             },
             {
               urlPattern: ({ url, request }) => url.origin === self.location.origin && request.destination !== "document" && /\/assets\/.+-[A-Za-z0-9_-]{8,}\./.test(url.pathname),
               handler: "CacheFirst",
               options: { cacheName: "maanaf-hashed-assets", expiration: { maxEntries: 80, maxAgeSeconds: 60 * 60 * 24 * 30 } },
+            },
+            {
+              urlPattern: ({ url, request }) => url.origin === self.location.origin && (request.destination === "image" || request.destination === "audio") && (url.pathname.startsWith("/__l5e/assets-v1/") || /\.(?:jpg|png|aac)$/.test(url.pathname)),
+              handler: "CacheFirst",
+              options: { cacheName: "maanaf-voice-media", expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 30 }, rangeRequests: true },
             },
           ],
         },
