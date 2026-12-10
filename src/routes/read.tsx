@@ -83,6 +83,7 @@ function Reader({ story, onBack }: { story: Story; onBack: () => void }) {
     speakWithOptions(turn.text, {
       rate: rateRef.current * turn.pace,
       voice: turn.voice ?? voiceRef.current,
+      onUnavailable: () => { playingRef.current = false; setPlaying(false); setIdx(-1); },
       onEnd: () => {
         if (!playingRef.current) return;
         pauseTimer.current = window.setTimeout(() => {

@@ -27,7 +27,13 @@ export function Turjun({ text, somali, className, compact, forceSomali = false }
     if (!show || value !== null || !text.trim()) return;
     let alive = true;
     setLoading(true); setErr(null);
-    toSomali(text).then((s) => alive && setValue(s)).catch((e: unknown) => alive && setErr(e instanceof Error ? e.message : "Translation unavailable. Please try again.")).finally(() => alive && setLoading(false));
+    toSomali(text).then((s) => {
+      if (!alive) return;
+      setLoading(false); setValue(s);
+    }).catch((e: unknown) => {
+      if (!alive) return;
+      setLoading(false); setErr(e instanceof Error ? e.message : "Translation unavailable. Please try again.");
+    });
     return () => { alive = false; };
   }, [show, value, text, retry]);
 
@@ -36,7 +42,13 @@ export function Turjun({ text, somali, className, compact, forceSomali = false }
     if (!worldOpen || !language || worldValue !== null || !text.trim()) return;
     let alive = true;
     setWorldLoading(true); setWorldErr(null);
-    toWorldLanguage(text, language).then((s) => alive && setWorldValue(s)).catch((e: unknown) => alive && setWorldErr(e instanceof Error ? e.message : "Translation unavailable. Please try again.")).finally(() => alive && setWorldLoading(false));
+    toWorldLanguage(text, language).then((s) => {
+      if (!alive) return;
+      setWorldLoading(false); setWorldValue(s);
+    }).catch((e: unknown) => {
+      if (!alive) return;
+      setWorldLoading(false); setWorldErr(e instanceof Error ? e.message : "Translation unavailable. Please try again.");
+    });
     return () => { alive = false; };
   }, [worldOpen, language, worldValue, text, worldRetry]);
 

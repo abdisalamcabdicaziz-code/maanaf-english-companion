@@ -23,8 +23,7 @@ export const VOICE_PROFILES: VoiceProfile[] = [
 ];
 
 const VOICE_KEY = "maanaf-voice";
-let cachedVoice: SpeechSynthesisVoice | null = null;
-let cachedVoiceId: VoiceId | null = null;
+
 let speakSequence = 0;
 let currentAudio: HTMLAudioElement | null = null;
 
@@ -46,43 +45,40 @@ export function getStoredVoice(): VoiceId {
 
 export function storeVoice(id: VoiceId): void {
   try { localStorage.setItem(VOICE_KEY, id); } catch { /* Voice still applies for this session. */ }
-  cachedVoice = null;
-  cachedVoiceId = null;
+
+}
+
+type DeviceVoice = Pick<SpeechSynthesisVoice, "name" | "lang" | "voiceURI">;
+const FEMALE_NAMES = /female|clara|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i;
+const MALE_NAMES = /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i;
+
+/** Reserve Clara first; no other profile can reuse her device voice. */
+export function assignDeviceVoices<T extends DeviceVoice>(voices: T[]): Partial<Record<VoiceId, T>> {
+  const assigned: Partial<Record<VoiceId, T>> = {};
+  const used = new Set<string>();
+  const identity = (v: T) => v.voiceURI || `${v.name}:${v.lang}`;
+  for (const profile of VOICE_PROFILES.filter((p) => p.id !== "maanaf")) {
+    const eligible = voices.filter((v) => {
+      if (!v.lang.toLowerCase().startsWith("en")) return false;
+      const female = FEMALE_NAMES.test(v.name);
+      const male = !female && MALE_NAMES.test(v.name);
+      return profile.gender === "Female" ? !male : !female;
+    });
+    const score = (v: T) => (profile.preferredNames.test(v.name) ? 8 : 0)
+      + (v.lang.replace("_", "-").toLowerCase() === profile.lang.toLowerCase() ? 4 : 0)
+      + ((profile.gender === "Female" ? FEMALE_NAMES : MALE_NAMES).test(v.name) ? 2 : 0);
+    const ranked = [...eligible].sort((a, b) => score(b) - score(a));
+    const clara = assigned.clara;
+    const voice = ranked.find((v) => !used.has(identity(v)))
+      ?? ranked.find((v) => (!clara || identity(v) !== identity(clara)));
+    if (voice) { assigned[profile.id] = voice; used.add(identity(voice)); }
+  }
+  return assigned;
 }
 
 function pickVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return null;
-  if (cachedVoice && cachedVoiceId === profile.id) return cachedVoice;
-  const voices = window.speechSynthesis.getVoices();
-  // A custom recording is not a cloned TTS voice. Only explicitly male device
-  // voices may read dynamic MAANAF text; never silently use Clara or a default.
-  const eligible = profile.id === "maanaf" ? voices.filter((v) =>
-    /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i.test(v.name)
-    && !/female|clara|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i.test(v.name)
-  ) : voices;
-  const sameLang = eligible.filter((v) => v.lang.replace("_", "-") === profile.lang);
-  const nearbyLang = eligible.filter((v) => v.lang.startsWith(profile.lang.slice(0, 2)));
-  const genderNames = profile.gender === "Male" || profile.gender === "Custom"
-    ? /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i
-    : /female|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i;
-  const voice = sameLang.find((v) => profile.preferredNames.test(v.name))
-    ?? nearbyLang.find((v) => profile.preferredNames.test(v.name))
-    ?? sameLang.find((v) => genderNames.test(v.name))
-    ?? nearbyLang.find((v) => genderNames.test(v.name))
-    ?? sameLang[0]
-    ?? nearbyLang[0]
-    ?? eligible.find((v) => v.lang.startsWith("en"))
-    ?? null;
-  cachedVoice = voice;
-  cachedVoiceId = profile.id;
-  return voice;
-}
-
-if (typeof window !== "undefined" && "speechSynthesis" in window) {
-  window.speechSynthesis.onvoiceschanged = () => {
-    cachedVoice = null;
-    cachedVoiceId = null;
-  };
+  if (!canSpeak() || profile.id === "maanaf") return null;
+  return assignDeviceVoices(window.speechSynthesis.getVoices())[profile.id] ?? null;
 }
 
 export function canSpeak(): boolean {
@@ -96,20 +92,25 @@ function stopCurrentAudio(): void {
   currentAudio = null;
 }
 
-export type SpeakOptions = { rate?: number; voice?: VoiceId; pitch?: number; onEnd?: () => void };
+export type SpeakOptions = { rate?: number; voice?: VoiceId; pitch?: number; onEnd?: () => void; onUnavailable?: () => void };
 
 export function speakWithOptions(text: string, options: SpeakOptions = {}): void {
   stopCurrentAudio();
-  if (!canSpeak()) { options.onEnd?.(); return; }
   const profile = getVoiceProfile(options.voice ?? getStoredVoice());
+  if (profile.id === "maanaf") {
+    toast.info("MAANAF uses your Welcome recording only. Choose another voice to hear new lesson, story or reply text.");
+    options.onUnavailable?.();
+    return;
+  }
+  if (!canSpeak()) { options.onUnavailable?.(); return; }
   const synth = window.speechSynthesis;
   const sequence = ++speakSequence;
   synth.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = pickVoice(profile);
-  if (profile.id === "maanaf" && !voice) {
-    toast.error("MAANAF's recording is available through Welcome. This device has no compatible male voice for new text; choose another voice to hear lessons and replies.");
-    options.onEnd?.();
+  if (!voice) {
+    toast.error(`${profile.name} has no compatible English voice on this device. Install another English voice or choose a different coach; Clara will not be substituted.`);
+    options.onUnavailable?.();
     return;
   }
   if (voice) utterance.voice = voice;
@@ -131,7 +132,7 @@ export function speak(text: string, rate = 1, onEnd?: () => void, voice?: VoiceI
   speakWithOptions(text, options);
 }
 
-/** Plays the supplied MAANAF welcome. Dynamic lesson text still uses speech synthesis. */
+/** Plays only the supplied MAANAF welcome; never substitutes device speech. */
 export function playMaanafIntro(onEnd?: () => void): void {
   if (typeof window === "undefined") { onEnd?.(); return; }
   stopSpeaking();
@@ -150,7 +151,9 @@ export function playMaanafIntro(onEnd?: () => void): void {
     if (finished || sequence !== speakSequence) return;
     finished = true;
     if (currentAudio === audio) currentAudio = null;
-    speak(MAANAF_INTRO, 1, onEnd, "maanaf");
+    audio.pause();
+    toast.error("MAANAF’s welcome recording could not play. Check your connection and tap Welcome again.");
+    onEnd?.();
   };
   audio.onended = finish;
   audio.onerror = fallback;

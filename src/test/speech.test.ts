@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import recording from "@/assets/maanaf-recorder.aac.asset.json";
-import { playMaanafIntro, speak, stopSpeaking, storeVoice } from "@/lib/speech";
+import { assignDeviceVoices, playMaanafIntro, speak, speakWithOptions, stopSpeaking, storeVoice } from "@/lib/speech";
 
-vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), info: vi.fn() } }));
 
 class TestUtterance {
   voice: { name: string; lang: string } | null = null;
@@ -55,23 +55,74 @@ describe("voice playback", () => {
     playMaanafIntro();
     audio.onerror?.();
     vi.advanceTimersByTime(40);
-    expect(synth.speak).toHaveBeenCalledWith(expect.objectContaining({ voice: { name: "David", lang: "en-US" } }));
+    expect(synth.speak).not.toHaveBeenCalled();
   });
 
   it("does not use a default female voice when MAANAF has no compatible male voice", () => {
     synth.getVoices.mockReturnValue([{ name: "Samantha", lang: "en-US" }]);
     storeVoice("maanaf");
     const done = vi.fn();
-    speak("What did you learn today?", 1, done);
+    speakWithOptions("What did you learn today?", { onUnavailable: done });
     vi.advanceTimersByTime(40);
     expect(synth.speak).not.toHaveBeenCalled();
     expect(done).toHaveBeenCalledOnce();
   });
 
   it.each(["clara", "maya", "liam", "noah"] as const)("%s reads the actual prompt without a greeting", (voice) => {
+    synth.getVoices.mockReturnValue([
+      { name: "Samantha", lang: "en-US", voiceURI: "samantha" },
+      { name: "Libby", lang: "en-GB", voiceURI: "libby" },
+      { name: "David", lang: "en-US", voiceURI: "david" },
+      { name: "Daniel", lang: "en-GB", voiceURI: "daniel" },
+    ]);
     speak("The bus arrives at eight o'clock.", 1, undefined, voice);
     vi.advanceTimersByTime(40);
     expect(synth.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "The bus arrives at eight o'clock." }));
+  });
+
+
+  it("assigns four distinct gender-compatible voices when installed", () => {
+    const voices = [
+      { name: "Samantha", lang: "en-US", voiceURI: "samantha" },
+      { name: "Libby", lang: "en-GB", voiceURI: "libby" },
+      { name: "David", lang: "en-US", voiceURI: "david" },
+      { name: "Daniel", lang: "en-GB", voiceURI: "daniel" },
+    ];
+    const assigned = assignDeviceVoices(voices);
+    expect(assigned.clara?.name).toBe("Samantha");
+    expect(assigned.maya?.name).toBe("Libby");
+    expect(assigned.liam?.name).toBe("David");
+    expect(assigned.noah?.name).toBe("Daniel");
+    expect(assigned.maanaf).toBeUndefined();
+  });
+
+  it.each(["maya", "liam", "noah"] as const)("%s never substitutes Clara on a one-voice device", (id) => {
+    synth.getVoices.mockReturnValue([{ name: "Samantha", lang: "en-US", voiceURI: "samantha" }]);
+    speak("Read this actual lesson.", 1, undefined, id);
+    vi.advanceTimersByTime(40);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("MAANAF never uses TTS even with a male voice available", () => {
+    speak("A new reply", 1, undefined, "maanaf");
+    vi.advanceTimersByTime(40);
+    expect(synth.speak).not.toHaveBeenCalled();
+  });
+
+  it("keeps pitch and pacing distinct for the four device profiles", () => {
+    synth.getVoices.mockReturnValue([
+      { name: "Samantha", lang: "en-US", voiceURI: "samantha" },
+      { name: "Libby", lang: "en-GB", voiceURI: "libby" },
+      { name: "David", lang: "en-US", voiceURI: "david" },
+      { name: "Daniel", lang: "en-GB", voiceURI: "daniel" },
+    ]);
+    for (const id of ["clara", "maya", "liam", "noah"] as const) {
+      speak("Practice", 1, undefined, id);
+      vi.advanceTimersByTime(40);
+    }
+    const calls = synth.speak.mock.calls.map(([u]) => u as TestUtterance);
+    expect(calls.map((u) => u.pitch)).toEqual([1.08, 0.98, 0.88, 0.82]);
+    expect(calls.map((u) => u.rate)).toEqual([1, 0.94, 0.96, 0.9]);
   });
 
   it("cancels a pending utterance when playback stops", () => {

@@ -65,8 +65,8 @@ export function VoiceSelector() {
             <p className="mt-1 text-sm leading-relaxed">{MAANAF_INTRO}</p>
           </div>
         )}
-        <p className="text-xs leading-relaxed text-muted-foreground">MAANAF plays your recorded welcome. New text uses a compatible male device voice, not a clone of the recording and never Clara. Other voices depend on the voices installed on your device.</p>
-        <Turjun text="MAANAF plays a recorded welcome. New text uses a compatible male device voice, never Clara. Other voices depend on your device." compact />
+        <p className="text-xs leading-relaxed text-muted-foreground">MAANAF plays only your recorded welcome. Choose Clara, Maya, Liam or Noah for new text. Distinct English device voices are used when available; Clara is never substituted for another coach.</p>
+        <Turjun text="MAANAF plays only a recorded welcome. Choose another coach for new text. Clara is never used as another coach’s fallback." compact />
       </DialogContent>
     </Dialog>
   );

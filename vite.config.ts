@@ -30,7 +30,7 @@ export default defineConfig({
             {
               urlPattern: ({ request, url }) => request.mode === "navigate" && !url.pathname.startsWith("/~oauth"),
               handler: "NetworkFirst",
-              options: { cacheName: "maanaf-pages", networkTimeoutSeconds: 3 },
+              options: { networkTimeoutSeconds: 3 },
             },
             {
               urlPattern: ({ url, request }) => url.origin === self.location.origin && request.destination !== "document" && /\/assets\/.+-[A-Za-z0-9_-]{8,}\./.test(url.pathname),
