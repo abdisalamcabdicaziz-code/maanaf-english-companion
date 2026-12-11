@@ -12,3 +12,6 @@
 - [x] Verify final playback, offline guards/cache settings and save project history
 
 Verification: 51 tests passed; mobile voice previews use four distinct simulated device voices; actual MAANAF audio loads; story pauses and speaker changes pass; cached Somali/French paragraph translations pass offline; published Read page reloads offline. Latest harness build passes. Updated offline configuration requires publication to replace the currently published worker.
+
+- [x] MAANAF joins conversations: recorded welcome first, then replies and lesson text in its own device voice (never Clara's)
+- [ ] Live Free Talk reply, sentence check and new translations still unverified — AI credits are exhausted (clear notice shown)

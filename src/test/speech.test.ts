@@ -93,7 +93,7 @@ describe("voice playback", () => {
     expect(assigned.maya?.name).toBe("Libby");
     expect(assigned.liam?.name).toBe("David");
     expect(assigned.noah?.name).toBe("Daniel");
-    expect(assigned.maanaf).toBeUndefined();
+    expect(assigned.maanaf?.name).not.toBe("Samantha");
   });
 
   it.each(["maya", "liam", "noah"] as const)("%s never substitutes Clara on a one-voice device", (id) => {
@@ -103,10 +103,32 @@ describe("voice playback", () => {
     expect(synth.speak).not.toHaveBeenCalled();
   });
 
-  it("MAANAF never uses TTS even with a male voice available", () => {
+  it("MAANAF reads new reply text in a non-Clara voice instead of dead-ending", () => {
     speak("A new reply", 1, undefined, "maanaf");
     vi.advanceTimersByTime(40);
+    expect(synth.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "A new reply", voice: expect.objectContaining({ name: "David" }) }));
+    expect(play).not.toHaveBeenCalled();
+  });
+
+  it("MAANAF gets a spare voice of its own when the device has one", () => {
+    const assigned = assignDeviceVoices([
+      { name: "Samantha", lang: "en-US", voiceURI: "samantha" },
+      { name: "Libby", lang: "en-GB", voiceURI: "libby" },
+      { name: "David", lang: "en-US", voiceURI: "david" },
+      { name: "Daniel", lang: "en-GB", voiceURI: "daniel" },
+      { name: "Mark", lang: "en-US", voiceURI: "mark" },
+    ]);
+    expect(assigned.maanaf?.name).toBe("Mark");
+    expect(assigned.liam?.name).toBe("David");
+    expect(assigned.noah?.name).toBe("Daniel");
+  });
+
+  it("MAANAF continues with the conversation text after its welcome recording ends", () => {
+    playMaanafIntro(() => speak("What time do you wake up?", 1, undefined, "maanaf"));
     expect(synth.speak).not.toHaveBeenCalled();
+    audio.onended?.();
+    vi.advanceTimersByTime(40);
+    expect(synth.speak).toHaveBeenCalledWith(expect.objectContaining({ text: "What time do you wake up?" }));
   });
 
   it("keeps pitch and pacing distinct for the four device profiles", () => {

@@ -50,7 +50,9 @@ function Speak() {
     setError(null);
     setTopic(t.id);
     setMsgs([{ role: "assistant", content: t.opener }]);
-    if (voice === "maanaf") playMaanafIntro();
+    const conv = conversation.current;
+    // MAANAF greets with the recording, then continues the conversation aloud.
+    if (voice === "maanaf") playMaanafIntro(() => { if (conv === conversation.current) speak(t.opener, 1, undefined, "maanaf"); });
     else speak(t.opener, 1, undefined, voice);
   }
 

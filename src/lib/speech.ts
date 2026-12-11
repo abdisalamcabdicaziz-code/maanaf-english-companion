@@ -15,7 +15,7 @@ export type VoiceProfile = {
 export const MAANAF_INTRO = "Let's practice English together";
 
 export const VOICE_PROFILES: VoiceProfile[] = [
-  { id: "maanaf", name: "MAANAF", gender: "Custom", lang: "en-US", pitch: 0.94, pace: 0.96, preferredNames: /daniel|david|alex|fred|aaron|arthur|guy/i },
+  { id: "maanaf", name: "MAANAF", gender: "Custom", lang: "en-US", pitch: 1, pace: 0.92, preferredNames: /mark|rishi|tom|evan|nathan|james|google uk english male|arthur|fred|aaron/i },
   { id: "clara", name: "Clara", gender: "Female", lang: "en-US", pitch: 1.08, pace: 1, preferredNames: /samantha|aria|jenny|zira|google us english|ava|allison/i },
   { id: "maya", name: "Maya", gender: "Female", lang: "en-GB", pitch: 0.98, pace: 0.94, preferredNames: /libby|sonia|serena|kate|stephanie|google uk english female|hazel/i },
   { id: "liam", name: "Liam", gender: "Male", lang: "en-US", pitch: 0.88, pace: 0.96, preferredNames: /guy|david|alex|fred|aaron|google us english|arthur/i },
@@ -50,14 +50,15 @@ export function storeVoice(id: VoiceId): void {
 
 type DeviceVoice = Pick<SpeechSynthesisVoice, "name" | "lang" | "voiceURI">;
 const FEMALE_NAMES = /female|clara|samantha|aria|jenny|zira|ava|allison|libby|sonia|serena|kate|stephanie|hazel|susan|karen|moira|tessa/i;
-const MALE_NAMES = /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james/i;
+const MALE_NAMES = /male|david|alex|fred|aaron|arthur|daniel|george|ryan|thomas|oliver|guy|james|mark|rishi|tom|evan|nathan/i;
 
-/** Reserve Clara first; no other profile can reuse her device voice. */
+/** Reserve Clara first; no other profile can reuse her device voice. MAANAF picks last so it never takes a coach's voice when a spare one exists. */
 export function assignDeviceVoices<T extends DeviceVoice>(voices: T[]): Partial<Record<VoiceId, T>> {
   const assigned: Partial<Record<VoiceId, T>> = {};
   const used = new Set<string>();
   const identity = (v: T) => v.voiceURI || `${v.name}:${v.lang}`;
-  for (const profile of VOICE_PROFILES.filter((p) => p.id !== "maanaf")) {
+  const order = [...VOICE_PROFILES.filter((p) => p.id !== "maanaf"), ...VOICE_PROFILES.filter((p) => p.id === "maanaf")];
+  for (const profile of order) {
     const eligible = voices.filter((v) => {
       if (!v.lang.toLowerCase().startsWith("en")) return false;
       const female = FEMALE_NAMES.test(v.name);
@@ -77,7 +78,7 @@ export function assignDeviceVoices<T extends DeviceVoice>(voices: T[]): Partial<
 }
 
 function pickVoice(profile: VoiceProfile): SpeechSynthesisVoice | null {
-  if (!canSpeak() || profile.id === "maanaf") return null;
+  if (!canSpeak()) return null;
   return assignDeviceVoices(window.speechSynthesis.getVoices())[profile.id] ?? null;
 }
 
@@ -97,11 +98,6 @@ export type SpeakOptions = { rate?: number; voice?: VoiceId; pitch?: number; onE
 export function speakWithOptions(text: string, options: SpeakOptions = {}): void {
   stopCurrentAudio();
   const profile = getVoiceProfile(options.voice ?? getStoredVoice());
-  if (profile.id === "maanaf") {
-    toast.info("MAANAF uses your Welcome recording only. Choose another voice to hear new lesson, story or reply text.");
-    options.onUnavailable?.();
-    return;
-  }
   if (!canSpeak()) { options.onUnavailable?.(); return; }
   const synth = window.speechSynthesis;
   const sequence = ++speakSequence;
@@ -109,7 +105,9 @@ export function speakWithOptions(text: string, options: SpeakOptions = {}): void
   const utterance = new SpeechSynthesisUtterance(text);
   const voice = pickVoice(profile);
   if (!voice) {
-    toast.error(`${profile.name} has no compatible English voice on this device. Install another English voice or choose a different coach; Clara will not be substituted.`);
+    toast.error(profile.id === "maanaf"
+      ? "MAANAF has no separate English voice on this phone, so new text is shown without sound. The Welcome recording still plays; Clara will not be substituted."
+      : `${profile.name} has no compatible English voice on this device. Install another English voice or choose a different coach; Clara will not be substituted.`);
     options.onUnavailable?.();
     return;
   }
@@ -132,7 +130,7 @@ export function speak(text: string, rate = 1, onEnd?: () => void, voice?: VoiceI
   speakWithOptions(text, options);
 }
 
-/** Plays only the supplied MAANAF welcome; never substitutes device speech. */
+/** Plays only the supplied MAANAF welcome recording; the welcome itself is never replaced by device speech. */
 export function playMaanafIntro(onEnd?: () => void): void {
   if (typeof window === "undefined") { onEnd?.(); return; }
   stopSpeaking();
